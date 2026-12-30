@@ -81,14 +81,49 @@ test('goToPrevious: возвращает назад и не уходит за п
   assert.equal(canGoBack(first), false);
 });
 
-test('goToPrevious: раскрытие карточки сохраняется при возврате', () => {
+test('goToPrevious: возврат к пройденной карточке снова скрывает перевод (#27)', () => {
   const revealedFirst = revealCurrent(makeSession());
   const moved = goToNext(revealedFirst).session;
   assert.equal(isRevealed(moved), false, 'новая карточка начинается скрытой');
 
   const back = goToPrevious(moved);
-  assert.equal(isRevealed(back), true, 'возврат показывает карточку раскрытой');
-  assert.deepEqual(back.revealed, [true, false, false]);
+  assert.equal(back.index, 0);
+  assert.equal(isRevealed(back), false, 'возврат показывает карточку скрытой');
+  assert.deepEqual(back.revealed, [false, false, false]);
+
+  const revealedAgain = revealCurrent(back);
+  assert.equal(isRevealed(revealedAgain), true, 'вернувшуюся карточку можно раскрыть заново');
+});
+
+test('goToNext / goToPrevious: раскрытие не переживает перелистывание ни в одну сторону (#27)', () => {
+  const revealedSecond = revealCurrent(goToNext(makeSession()).session);
+  assert.equal(isRevealed(revealedSecond), true);
+
+  const back = goToPrevious(revealedSecond);
+  assert.equal(back.index, 0);
+  assert.equal(isRevealed(back), false, 'перелистывание назад скрывает перевод');
+  assert.deepEqual(back.revealed, [false, false, false]);
+
+  const forward = goToNext(back).session;
+  assert.equal(forward.index, 1);
+  assert.equal(isRevealed(forward), false, 'и возврат вперёд тоже');
+  assert.deepEqual(forward.revealed, [false, false, false]);
+});
+
+test('tapCard: после тапа-перелистывания возврат скрывает перевод (#27)', () => {
+  const revealed = tapCard(makeSession()).session;
+  const next = tapCard(revealed);
+  assert.equal(next.action, 'next');
+  assert.equal(isRevealed(next.session), false);
+  assert.deepEqual(next.session.revealed, [false, false, false]);
+
+  const back = goToPrevious(next.session);
+  assert.equal(back.index, 0);
+  assert.equal(isRevealed(back), false, 'возврат к раскрытой ранее карточке скрыт');
+
+  const again = tapCard(back);
+  assert.equal(again.action, 'reveal', 'первый тап снова раскрывает карточку');
+  assert.equal(isRevealed(again.session), true);
 });
 
 test('tapCard: тап чередует «показать перевод» и «следующая карточка»', () => {

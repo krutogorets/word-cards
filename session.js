@@ -52,8 +52,8 @@ export function canGoForward(session) {
 
 /**
  * Раскрывает текущую карточку. Повторный вызов ничего не меняет.
- * Раскрытие запоминается для этой карточки, чтобы возврат назад показывал её
- * в том же состоянии, в котором её оставили.
+ * Раскрытие действует, пока карточка на экране: любой переход скрывает перевод
+ * снова, чтобы вернуться к слову можно было для повторения (карточка #27).
  */
 export function revealCurrent(session) {
   if (!session || isRevealed(session)) return session;
@@ -63,19 +63,31 @@ export function revealCurrent(session) {
 }
 
 /**
+ * Сбрасывает раскрытие у всех карточек. Раскрытие не переживает перелистывание
+ * ни вперёд, ни назад — карточка при возврате снова закрыта (карточка #27).
+ */
+function hideRevealed(session) {
+  if (!session.revealed.some(Boolean)) return session.revealed;
+  return session.revealed.map(() => false);
+}
+
+/**
  * Переход к следующей карточке.
  * @returns {{session: object, finished: boolean}} finished=true, если карточки закончились
  */
 export function goToNext(session) {
   if (!session) return { session, finished: false };
   if (!canGoForward(session)) return { session, finished: true };
-  return { session: { ...session, index: session.index + 1 }, finished: false };
+  return {
+    session: { ...session, index: session.index + 1, revealed: hideRevealed(session) },
+    finished: false,
+  };
 }
 
 /** Переход к предыдущей карточке. На первой карточке состояние не меняется. */
 export function goToPrevious(session) {
   if (!canGoBack(session)) return session;
-  return { ...session, index: session.index - 1 };
+  return { ...session, index: session.index - 1, revealed: hideRevealed(session) };
 }
 
 /**
@@ -88,7 +100,10 @@ export function tapCard(session) {
   if (!session) return { session, action: 'none' };
   if (!isRevealed(session)) return { session: revealCurrent(session), action: 'reveal' };
   if (!canGoForward(session)) return { session, action: 'finish' };
-  return { session: { ...session, index: session.index + 1 }, action: 'next' };
+  return {
+    session: { ...session, index: session.index + 1, revealed: hideRevealed(session) },
+    action: 'next',
+  };
 }
 
 /**

@@ -1,5 +1,5 @@
 /* Service worker: полностью офлайн-приложение после первой загрузки. */
-const CACHE = 'word-cards-v4';
+const CACHE = 'word-cards-v5';
 
 const ASSETS = [
   './',
